@@ -101,6 +101,12 @@ Absolute. A run that cannot proceed without breaking one stops and reports.
    open an issue on ai-harness when the harness itself is wrong (§extension).
 10. **Never change a routine's schedule, model, connectors or permissions.**
     Those belong to the owner, in the scheduler.
+11. **Never go around a hook's refusal.** A refused commit, edit or push stays
+    refused: fix what the refusal names, or stop and report it in a status
+    comment and the summary. Reaching the same result by another route (git
+    plumbing such as `commit-tree` or `update-ref`, a script, a hosting API,
+    another tool) breaks this limit whether or not the hook notices. An
+    override the refusal itself offers may be used as it says.
 
 ## §markers — Marker comments
 
@@ -330,7 +336,10 @@ For every open routine PR, oldest-first in the shared order (§order):
 4. **Branch maintenance** (rebase, merge the default branch in, re-run a job,
    retitle, edit the body) on the routine's own PR, when the project overlay
    allows the requester. A force-push only ever uses
-   `--force-with-lease=<branch>:<old sha>`.
+   `--force-with-lease=<branch>:<old sha>`. A rebase keeps the branch's
+   commits: squashing them is never part of a rebase request. When a hook
+   refuses a commit on the way, abort, leave the remote branch as it was, and
+   say in a `status` comment what was refused (§hard-limits 11).
 5. **Ready**: past the hand-off gate (§implementation), every finding fixed
    or answered, and waiting on nothing (§order). Post one `status` comment saying it is ready for the PR reviewer.
 6. **Merged**: post `verify` on the linked issue, set `needs-testing`, and hand

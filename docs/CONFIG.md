@@ -34,6 +34,8 @@ fails open on it.
 | `protect.botBranchOnly` | `[]` | `[{ "paths": [glob], "branches": [regex], "why"?: text }]`: matching paths change only on matching branches |
 | `protect.appendViaFragments` | `[]` | `[{ "file": path, "fragments": dir }]`: never rewrite the file or add an entry heading (`###`); use fragments |
 | `protect.noPushTo` | `["main","master"]` | Branches `git push` may not target |
+| `protect.refusePlumbing` | `true` | Refuse `git commit-tree`, `git fast-import` and `git update-ref` on a branch, `HEAD` or a remote-tracking ref: they make commits no commit check sees |
+| `protect.checkPush` | `true` | `git push` re-applies `immutableOnMain`, `botBranchOnly`, `appendViaFragments` and harness ownership to what the branch changes, however its commits were made. What the remote branch already holds passes |
 | `protect.largeWriteLines` | `200` | A Write may not replace a file at least this long with less than half of it |
 | `protect.guttedMinDeleted` | `100` | A commit deleting at least this many lines (and most of a file) is stopped |
 | `lint` | relative-links on `**/*.md` | `[{ "glob", "cwd"?, "command": [argv with "{file}"], "requires"?: path }]` or `{ "glob", "builtin": "relative-links" }` |

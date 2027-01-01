@@ -7,6 +7,22 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ### Added
 
+- **A refused commit stays refused.** An agent whose commit the hook refused
+  could rebuild it with `git commit-tree` and push it. Two guards, both on by
+  default, close that route:
+  - `protect.refusePlumbing`: `git commit-tree`, `git fast-import`, and
+    `git update-ref` on a branch, `HEAD` or a remote-tracking ref are refused
+    in agent sessions. Scripts that use them internally are unaffected.
+  - `protect.checkPush`: `git push` applies the `protect` rules and harness
+    ownership to what the branch changes, so commits made by any route
+    (plumbing, rebase, cherry-pick) are checked. What the remote branch already
+    holds passes, and so does a harness sync that matches its own manifest.
+
+  docs/EXTENDING.md says what a hook cannot see.
+- **Contract §hard-limits 11**: never go around a hook's refusal; fix what it
+  names, or stop and report it. §follow-through 4, the `pr-follow-through`
+  base and the `harness-steward` skill now say that a rebase never squashes.
+  A project with its own contract (`contract.file`) should add both rules to it.
 - **Release tagging is automatic** (maintainer tooling; projects receive
   nothing new). When a push to `main` changes `kit/VERSION`, the *Release tag*
   workflow tags the release commit `v<version>`: the first-parent commit that
@@ -14,6 +30,20 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
   fails rather than re-point an existing tag. `workflow_dispatch` tags a
   release that merged before this workflow existed. The logic and its tests
   are in `tools/release-tag.mjs` (docs/VERSIONING.md).
+
+### Fixed
+
+- **The commit check refused merges of the default branch.** Merging or
+  squashing `main` into a branch stages `main`'s own new files, and the hook
+  called those an edit of an immutable file. A file staged exactly as it is on
+  the default branch is no longer checked.
+- **The commit and push checks missed some commands.** They did not recognise
+  `git -c key=value commit`, a second `git push` in one command, or a
+  repository reached by `git -C` or `cd`, and they mistook `git push origin
+  main` inside a commit message for a push. The hook now reads the command
+  line properly (`kit/scripts/lib/shell.mjs`).
+- **Renamed and binary files were not checked at commit.** `git mv` of an
+  immutable file passed, and so did a staged image under `botBranchOnly`.
 
 ## v1.2.2 — 2026-11-18
 

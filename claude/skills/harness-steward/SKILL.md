@@ -42,7 +42,9 @@ item, most blocking first:
 
 1. **Merge conflict**: merge the default branch in. Rewrite history only on
    your own branch, only when the project overlay allows it, and only with
-   `--force-with-lease=<branch>:<old sha>`.
+   `--force-with-lease=<branch>:<old sha>`. A rebase keeps every commit;
+   never squash to get through one. If a hook refuses a commit, stop: abort,
+   leave the remote branch alone and report the refusal (§hard-limits 11).
 2. **CI red**: find the root cause in the logs and reproduce it locally. Fix
    it, run the `harness-gates` skill, and push. A failure is not this PR's
    only if it is red on the default branch too, or it names a service the
