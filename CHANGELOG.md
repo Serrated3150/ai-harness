@@ -5,6 +5,11 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.3.0 — 2027-01-01
+
+Two new hook checks are on by default. To keep v1.2.2's behaviour, set
+`protect.refusePlumbing` and `protect.checkPush` to `false`.
+
 ### Added
 
 - **A refused commit stays refused.** An agent whose commit the hook refused
