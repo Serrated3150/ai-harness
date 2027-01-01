@@ -50,6 +50,11 @@ export const DEFAULTS = {
     // Files that must never gain a new entry heading; new entries go in fragments.
     appendViaFragments: [],
     noPushTo: ["main", "master"],
+    // Refuse git plumbing that makes a commit or moves a branch without
+    // `git commit` (commit-tree, fast-import, update-ref on a branch).
+    refusePlumbing: true,
+    // Apply the rules above to what a `git push` carries, not only to commits.
+    checkPush: true,
     largeWriteLines: 200,
     guttedMinDeleted: 100,
   },
@@ -110,6 +115,8 @@ export function validate(raw) {
   }
   for (const b of raw.protect?.botBranchOnly ?? [])
     if (!Array.isArray(b.paths) || !Array.isArray(b.branches)) errors.push("protect.botBranchOnly entries need paths and branches arrays");
+  for (const k of ["refusePlumbing", "checkPush"])
+    if (raw.protect?.[k] !== undefined && typeof raw.protect[k] !== "boolean") errors.push(`protect.${k} must be true or false`);
   const r = raw.routines ?? {};
   if (r.ledger !== undefined && typeof r.ledger !== "boolean") errors.push("routines.ledger must be true or false");
   const posInt = (v) => Number.isInteger(v) && v > 0;

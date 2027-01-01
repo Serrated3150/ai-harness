@@ -33,6 +33,13 @@ run, how the review bot is tuned. The full reference is
 }
 ```
 
+The `protect` rules are checked on the edit, on the commit and again on the
+push, so a commit made without `git commit` does not get round them. The hook
+reads the command before it runs: it cannot see the commit that
+`git add … && git commit … && git push` is about to make, or a push made inside
+a script. A rule that must hold against those too needs a CI check in your
+project.
+
 **Run discipline** is configuration too. A project whose runs stop part-way,
 or that wants routines to work several items in parallel and hand PRs over
 only after a clean review-bot approval, turns it on here rather than in an
