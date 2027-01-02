@@ -104,6 +104,10 @@ expectations. It may use the prompt's placeholders (`{{REPO}}`,
 `{{PR_NUMBER}}`, `{{BASE_REF}}`, `{{HEAD_SHA}}`), for example to have the bot
 emit a project marker that carries the head SHA. Tune the turn budget in `config.json` `review`.
 
+The job fails when the bot finished without posting a review of the head, and
+each review says which changed files it read in full. Re-run a failed job once.
+Set `review.requirePosted` to `false` to let it pass without a review.
+
 ## 6. Skills, subagents, hooks, permissions
 
 Add your own under `.claude/` with any name that does **not** start with
