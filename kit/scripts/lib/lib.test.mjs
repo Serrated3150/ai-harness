@@ -57,6 +57,8 @@ test("run-discipline defaults keep today's behaviour", () => {
   assert.deepEqual(DEFAULTS.routines.parallel, { maxAgents: 1, maxItemsPerRun: 1 });
   assert.equal(DEFAULTS.review.handoff, "ci");
   assert.equal(DEFAULTS.review.fixNits, false);
+  assert.equal(DEFAULTS.review.requirePosted, true);
+  assert.match(validate({ review: { requirePosted: "no" } })[0], /requirePosted/);
 });
 
 test("run-discipline keys are validated", () => {

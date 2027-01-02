@@ -48,6 +48,7 @@ fails open on it.
 | `review.defaultTurns` | `60` | Turn budget otherwise |
 | `review.handoff` | `"ci"` | When a PR may go to the owner: `"ci"` (CI green on the head) or `"clean-approval"` (CI green and the review bot's verdict on that head is APPROVE with no Blocker, Warning or Nit) |
 | `review.fixNits` | `false` | When true, Nits are fixed and pushed like any finding instead of answered and carried (pair it with `"clean-approval"`) |
+| `review.requirePosted` | `true` | When true, the review job fails if the bot posted no review of the PR's head, so a missing review is never green |
 
 Globs support `*`, `**`, `?` and `{a,b}`, and match repo-relative paths with
 `/`.

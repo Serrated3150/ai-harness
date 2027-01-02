@@ -5,7 +5,7 @@
 // change the instructions it is reviewed under:
 //   - .harness/kit/review/prompt.md      (harness-owned)
 //   - review.checklist from .harness/config.json (project-owned, default .harness/review-checklist.md)
-// Writes `prompt` and `turns` to $GITHUB_OUTPUT (or prints them).
+// Writes `prompt`, `turns` and `require_posted` to $GITHUB_OUTPUT (or prints them).
 
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -62,7 +62,7 @@ function main() {
   const turns = turnsFor(files, cfg.review);
   if (env.GITHUB_OUTPUT) {
     const d = `PROMPT_${randomBytes(8).toString("hex")}`;
-    appendFileSync(env.GITHUB_OUTPUT, `turns=${turns}\nprompt<<${d}\n${prompt}${d}\n`);
+    appendFileSync(env.GITHUB_OUTPUT, `turns=${turns}\nrequire_posted=${cfg.review.requirePosted}\nprompt<<${d}\n${prompt}${d}\n`);
   } else process.stdout.write(prompt);
   console.error(`review prompt: ${prompt.length} bytes, max-turns ${turns}`);
 }

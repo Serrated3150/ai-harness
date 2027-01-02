@@ -76,6 +76,8 @@ export const DEFAULTS = {
     // When true, Nits are fixed and pushed like any finding instead of being
     // answered and carried to the next push.
     fixNits: false,
+    // When true, the review job fails if the bot posted no review of the head.
+    requirePosted: true,
   },
 };
 
@@ -131,7 +133,8 @@ export function validate(raw) {
     errors.push("routines.budget.newWorkMinutes must not exceed routines.budget.endMinutes");
   if (raw.review?.handoff !== undefined && !["ci", "clean-approval"].includes(raw.review.handoff))
     errors.push('review.handoff must be "ci" or "clean-approval"');
-  if (raw.review?.fixNits !== undefined && typeof raw.review.fixNits !== "boolean") errors.push("review.fixNits must be true or false");
+  for (const k of ["fixNits", "requirePosted"])
+    if (raw.review?.[k] !== undefined && typeof raw.review[k] !== "boolean") errors.push(`review.${k} must be true or false`);
   for (const a of raw.protect?.appendViaFragments ?? [])
     if (!a.file || !a.fragments) errors.push("protect.appendViaFragments entries need file and fragments");
   return errors;
