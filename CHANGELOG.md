@@ -5,6 +5,28 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.4.0 — 2027-01-02
+
+The review job can now fail where it used to pass. To keep v1.3.2's behaviour,
+set `review.requirePosted` to `false`.
+
+### Added
+
+- **`review.requirePosted`** (default `true`): the review job fails when the
+  bot finished without posting a review of the PR's head. The bot's comment
+  could be refused, or its turns could run out, and the job was still green.
+  A last step (`kit/scripts/review-posted.mjs`, run from the base branch) looks
+  for a verdict by the workflow token's account with this head's
+  `review-findings` marker. Re-run a failed job once. The PR that syncs this
+  version is not checked, because its base does not have the script yet (#17).
+
+### Changed
+
+- **Each review says what it read.** Reviews claimed to have read the full diff
+  when the bot had printed only part of it. The prompt now defines "read in
+  full" and requires a `**Coverage:**` line that names the changed files not
+  read in full. A review without the line gets a warning on the job (#17).
+
 ## v1.3.2 — 2027-01-02
 
 ### Fixed

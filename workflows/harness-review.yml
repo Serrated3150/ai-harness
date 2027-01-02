@@ -83,3 +83,15 @@ jobs:
           claude_args: |
             --max-turns ${{ steps.prompt.outputs.turns }}
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(rg:*),Read,Grep,Glob,TodoWrite"
+      # The agent can finish without posting (its comment refused, its turns
+      # spent). A green job would then hide a missing review, so look for it.
+      # The script is the base branch's. A base older than this step sets no
+      # `require_posted`, and the step is skipped.
+      - name: A review of this head was posted
+        if: steps.prompt.outputs.require_posted == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node "$RUNNER_TEMP/harness/.harness/kit/scripts/review-posted.mjs"

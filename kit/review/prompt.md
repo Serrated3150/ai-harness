@@ -39,6 +39,12 @@ command you did not run, and say so when your tools could not check something.
 Whether a sync's harness-owned files match ai-harness is the `harness check`
 CI job's to decide. Cite its result rather than re-deriving it.
 
+**Claim only the coverage you had.** "Read in full" means every changed line of
+that file was in output you saw. A diff cut by `head`, a line range or a tool's
+output limit was not read in full, and neither was a file you only saw in
+`--stat` or a search. Read large diffs file by file, so that you know which you
+finished. A file you skipped is fine to report; a claim you cannot back is not.
+
 ## Standards
 
 Read the docs that govern the changed areas before asserting a violation:
@@ -81,6 +87,11 @@ Post ONE top-level comment with `gh pr comment`, starting with a single verdict
 line, exactly one of:
   `**Verdict: APPROVE** — <one-line reason>`
   `**Verdict: REQUEST CHANGES** — <one-line reason>`
+Next, on a line of its own, say what you read, one of:
+  `**Coverage:** all <n> changed files read in full.`
+  `**Coverage:** <m> of <n> changed files read in full. Not read in full: <paths>.`
+Group generated or repetitive files by pattern if the list is long. Do not
+write "full diff" anywhere unless the first form is true.
 Follow it with what the PR delivers, what you verified (including what you
 checked and found correct), then the findings by severity. Use
 `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`)
@@ -101,6 +112,11 @@ commit.
 
 Do NOT merge, and do not ask to. Post your review as GitHub comments only.
 
-Budget your turns: posting the review is the deliverable. Read the changed
+If your comment is refused, correct what is untrue in it and try once more. If
+it is refused again, stop and say so in your last message: the job then fails,
+which is right. Never post it another way.
+
+Budget your turns: posting the review is the deliverable, and partial coverage
+honestly stated beats none. Read the changed
 files and the documents they bear on; do not sweep the repo. When you have
 enough to judge the diff, stop reading and post.
