@@ -19,21 +19,27 @@ node .harness/kit/scripts/sections.mjs §implementation §status-labels §order
    match what you meant to change. If the hook refuses the commit, fix what it
    names or stop and report it. Never make the commit another way
    (§hard-limits 11).
-3. **Gates**: run the `harness-gates` skill. Report SKIPPED gates honestly.
-4. **Docs and changelog**: as `.harness/PROJECT.md` says. If the project uses
+3. **Read your own diff as a reviewer would**, against the project's author
+   checklist (`routines.authorChecklist`, contract §author-checklist), and
+   apply every note on the plan's approval.
+4. **Gates**: run the `harness-gates` skill. Report SKIPPED gates honestly.
+5. **Docs and changelog**: as `.harness/PROJECT.md` says. If the project uses
    changelog fragments (`changelog.fragmentsDir`), add a fragment; never edit
    the folded changelog.
-5. **Body**: use the project's PR template, with every section filled.
+6. **Body**: use the project's PR template, with every section filled.
    - `Refs #N`, never a closing keyword.
-   - Link the approved plan, and list deviations from it.
+   - Link the approved plan, say where each note on its approval was applied,
+     and list deviations from it.
    - Put "Not yet verified" items in a plain list, never as unchecked boxes.
-6. **Draft, then wait for CI**: mark it ready only when CI is green on the
+   - Write it to a file and run `node .harness/kit/scripts/pr-body.mjs <file>`
+     before you open or edit the PR.
+7. **Draft, then wait for CI**: mark it ready only when CI is green on the
    head, then pass the hand-off gate (`review.handoff`, §implementation)
    before requesting review and setting `pending-review`. With
    `"clean-approval"`, that means the review bot approved the head with no
    Blocker, Warning or Nit. Steward the PR from here with the
    `harness-steward` skill. Never wait with a foreground `sleep`. Setting
    labels replaces the whole set. Never touch the owner's labels.
-7. **Waits on nothing**: before handing it off, check that its issue doesn't
+8. **Waits on nothing**: before handing it off, check that its issue doesn't
    depend on anything still open, and check the sequencing its approved plan
    settles (§order).

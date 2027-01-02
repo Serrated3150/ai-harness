@@ -54,7 +54,7 @@ The full delineation is in [docs/BOUNDARIES.md](docs/BOUNDARIES.md).
 | **Hook engine** (`kit/hooks/`) | Refuses edits to harness-owned files and to paths your config protects. Stops commits that gut a file, pushes to the default branch, and git plumbing that goes round the commit checks, lints what was just edited, and reminds about changelog fragments. Fails open. |
 | **Scripts** (`kit/scripts/`) | `sections.mjs` loads a doc by section, `lessons.mjs` builds a lessons digest, `state.mjs` writes the issue/PR state snapshot, `gates.mjs` runs local gates and prints only failures, `verify.mjs` checks vendored files, `review-prompt.mjs` builds the review bot's prompt. |
 | **Skills and agents** (`claude/`) | `harness-gates`, `harness-pr`, `harness-review`, `harness-steward` (watch your PR until it is done), `harness-extend`, `harness-issue`, and the `harness-reviewer` subagent. `--init` also seeds a project-owned `steward` skill, the entry point Claude Code reads for PR events. |
-| **Workflows** (`workflows/`) | `harness-review` (review bot), `harness-state` (state snapshot every 20 min), `harness-check` (drift, config and snapshot dry run on every PR). |
+| **Workflows** (`workflows/`) | `harness-review` (review bot), `harness-state` (state snapshot every 20 min), `harness-rft` (right-first-time scorecard, daily), `harness-check` (drift, config and snapshot dry run on every PR). |
 
 Why vendored and not a Claude Code plugin? Cloud and scheduled sessions,
 which is where routines run, don't install plugins declared in a repo's

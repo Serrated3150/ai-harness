@@ -24,3 +24,10 @@ Keep it cheap:
 Classify findings as **Blocker**, **Warning** or **Nit**. Give each its file,
 a verbatim quote, the failure it causes, and the fix. A PR that edits a
 harness-owned file outside a `harness sync` commit is a Blocker.
+
+Tag each Blocker and Warning with where it should have been caught (`[plan]`,
+`[author]`, `[gate]` or `[review]`), and list holds (a gate not yet passed, a
+lane still running, an accepted risk, a declared limit) apart from findings,
+as `.harness/kit/review/prompt.md` defines. A defect is never a hold, and a
+finding is never dropped or downgraded because the PR is old, has had many
+rounds or would then pass (contract §scorecard).

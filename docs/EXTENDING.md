@@ -108,6 +108,23 @@ The job fails when the bot finished without posting a review of the head, and
 each review says which changed files it read in full. Re-run a failed job once.
 Set `review.requirePosted` to `false` to let it pass without a review.
 
+### The author checklist
+
+`.harness/author-checklist.md` (`routines.authorChecklist`) is where what
+reviewers keep finding reaches the authors (contract `§author-checklist`,
+`§learning`). Every routine and session reads it before a plan and before a
+push. Add an item with the evidence when the same finding has come back on
+three pull requests. When a script can make the check, add it as a gate and
+move the item under "Checked by a script".
+
+### The scorecard
+
+`harness-rft.yml` publishes `rft.md` to the `routine-metrics` branch once a
+day (contract `§scorecard`). Tune it with `scorecard` in `config.json`: name
+your branch conventions in `scorecard.origins`, and your bots' branches in
+`scorecard.exclude`. It measures authors and the learning loop. Nobody, author
+or reviewer, may move a number by doing less.
+
 ## 6. Skills, subagents, hooks, permissions
 
 Add your own under `.claude/` with any name that does **not** start with

@@ -83,6 +83,33 @@ Classify every finding as Blocker, Warning or Nit. For a Blocker, give the
 file, a verbatim quote of the offending code, the concrete failure it causes,
 and the fix.
 
+**Holds are not findings.** A finding is a defect in this diff that the author
+can fix by changing it. List these under a **Holds** label instead, outside
+the counts, with what each waits on:
+
+- an approval or gate the change needs and does not have yet;
+- a CI lane that is still running or has not run on this head;
+- a risk the owner, or whoever the project delegates to, already accepted:
+  cite where;
+- a limit the PR body itself declares under "Not yet verified".
+
+A defect never becomes a hold: if the author could have avoided it, it is a
+finding, at the severity it deserves. When in doubt it is a finding.
+
+**Tag each Blocker and Warning with where it should have been caught**, at the
+start of the finding:
+
+- `[plan]`: the plan was wrong or silent on it, and plan review let it through;
+- `[author]`: the author could have seen it by reading their own diff, the
+  docs it touches or the project's author checklist;
+- `[gate]`: a script could check it, and none does;
+- `[review]`: it takes an independent reader to see.
+
+Judge a re-review the same way as a first review: a finding you raised and the
+author did not fix or answer is still a finding, at the same severity. Never
+drop, downgrade or rename a finding because the PR has been open long, has had
+many rounds, or would then pass.
+
 Post ONE top-level comment with `gh pr comment`, starting with a single verdict
 line, exactly one of:
   `**Verdict: APPROVE** — <one-line reason>`
@@ -99,9 +126,13 @@ for line-specific issues. Pass the body inline with
 `gh pr comment <n> --body '...'` and never start a line with `#`: use **bold
 labels**, not markdown headings.
 
-End the comment with this exact line, with the counts you reported (all three,
-even when 0):
+End the comment with these three lines, in this order, with the counts you
+reported (every count, even when 0). The last line stays the last line:
+  `<!-- review-holds: gate=<n> ci=<n> accepted=<n> declared=<n> -->`
+  `<!-- review-escapes: plan=<n> author=<n> gate=<n> review=<n> -->`
   `<!-- review-findings: blocker=<n> warning=<n> nit=<n> sha={{HEAD_SHA}} -->`
+`review-escapes` counts the Blockers and Warnings by tag, so its four numbers
+add up to `blocker` plus `warning`.
 
 For a routine learning PR (label `routine-learning`), check each lesson
 against the harness contract §learning guardrails, and treat as a Blocker any

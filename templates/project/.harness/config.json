@@ -45,6 +45,11 @@
     "ledger": false,
     "budget": { "newWorkMinutes": 45, "endMinutes": 60 },
     "parallel": { "maxAgents": 1, "maxItemsPerRun": 1 },
-    "waits": { "prMinutes": 40, "verdictMinutes": 25, "fixCycles": 3 }
+    "waits": { "prMinutes": 40, "verdictMinutes": 25, "fixCycles": 3 },
+    "authorChecklist": ".harness/author-checklist.md"
+  },
+  "pr": {
+    "$comment": "Headings your pull request template has and kit/scripts/pr-body.mjs should require, e.g. [\"How it was tested\"].",
+    "requiredHeadings": []
   }
 }

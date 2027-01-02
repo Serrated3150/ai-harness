@@ -72,6 +72,8 @@ add the testers once those are steady.
 
 ## 6. Verify
 
+- Run the `harness-rft` workflow by hand once: it creates the
+  `routine-metrics` branch with the scorecard (`rft.md`).
 - Run the `harness-state` workflow by hand once, then check that
   `routine-state` holds a snapshot.
 - Open a small PR: `harness-check` and the review bot should run, and the
