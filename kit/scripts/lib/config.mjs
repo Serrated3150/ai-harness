@@ -41,6 +41,9 @@ export const DEFAULTS = {
     // Per PR per run: minutes of waiting (CI and review bot together), minutes
     // for one review-bot verdict, and fix cycles (CI and findings together).
     waits: { prMinutes: 40, verdictMinutes: 25, fixCycles: 3 },
+    // Project-owned: what an author checks before a plan and before every
+    // push (contract §author-checklist).
+    authorChecklist: ".harness/author-checklist.md",
   },
   protect: {
     // Files that are immutable once they exist on the default branch.
@@ -78,6 +81,27 @@ export const DEFAULTS = {
     fixNits: false,
     // When true, the review job fails if the bot posted no review of the head.
     requirePosted: true,
+  },
+  // The right-first-time scorecard (kit/scripts/rft.mjs, contract §scorecard).
+  scorecard: {
+    // Days of history it covers.
+    days: 28,
+    // Who opened a PR: the first entry whose label or branch regex matches.
+    origins: [
+      { name: "learning", labels: ["routine-learning"], branches: ["^claude/routine-learning-"] },
+      { name: "intake", branches: ["^claude/issue-"] },
+    ],
+    // Branch regexes of pull requests a workflow opens: left out of the scorecard.
+    exclude: ["^dependabot/"],
+    learningLabel: "routine-learning",
+    // Branches whose open learning PR a routine loads as pending (§learning).
+    learningBranch: "^claude/routine-learning-",
+    bugLabel: "bug",
+  },
+  // What `kit/scripts/pr-body.mjs` requires of a pull request body.
+  pr: {
+    // Headings (any level) the body must have, e.g. "Plan and deviations".
+    requiredHeadings: [],
   },
 };
 
@@ -135,6 +159,25 @@ export function validate(raw) {
     errors.push('review.handoff must be "ci" or "clean-approval"');
   for (const k of ["fixNits", "requirePosted"])
     if (raw.review?.[k] !== undefined && typeof raw.review[k] !== "boolean") errors.push(`review.${k} must be true or false`);
+  const sc = raw.scorecard ?? {};
+  const isRegex = (p) => {
+    try {
+      return typeof p === "string" && Boolean(new RegExp(p));
+    } catch {
+      return false;
+    }
+  };
+  if (sc.days !== undefined && !posInt(sc.days)) errors.push("scorecard.days must be a positive integer");
+  if (sc.origins !== undefined && !Array.isArray(sc.origins)) errors.push("scorecard.origins must be an array");
+  for (const o of Array.isArray(sc.origins) ? sc.origins : []) {
+    if (!o?.name) errors.push("scorecard.origins: every entry needs a name");
+    if (!(o?.branches ?? []).every(isRegex)) errors.push(`scorecard.origins ${o?.name ?? ""}: branches must be regexes`);
+  }
+  if (sc.exclude !== undefined && !(Array.isArray(sc.exclude) && sc.exclude.every(isRegex))) errors.push("scorecard.exclude must be an array of regexes");
+  if (sc.learningBranch !== undefined && !isRegex(sc.learningBranch)) errors.push("scorecard.learningBranch must be a regex");
+  const headings = raw.pr?.requiredHeadings;
+  if (headings !== undefined && !(Array.isArray(headings) && headings.every((h) => typeof h === "string" && h.trim())))
+    errors.push("pr.requiredHeadings must be an array of heading texts");
   for (const a of raw.protect?.appendViaFragments ?? [])
     if (!a.file || !a.fragments) errors.push("protect.appendViaFragments entries need file and fragments");
   return errors;

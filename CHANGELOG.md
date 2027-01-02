@@ -5,6 +5,51 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.6.0 — 2027-01-02
+
+Right first time: what reviewers find now reaches the authors, and it is
+measured. The review bot's comment gains two marker lines above
+`review-findings`, which stays the last line. Copy
+`templates/project/.harness/author-checklist.md` into your project, or re-run
+`sync --init`, which writes only files that do not exist.
+
+### Added
+
+- **The right-first-time scorecard** (contract `§scorecard`,
+  `kit/scripts/rft.mjs`, `harness-rft.yml`). Once a day it publishes `rft.md`
+  and `rft.json` to the `routine-metrics` branch: first-pass review rates by
+  week and by who opened the pull request, where findings should have been
+  caught, plan send-backs and notes per approval, how long learning PRs wait,
+  and the defects found after merge. Counts only, never issue or comment text.
+  Configure it with `scorecard`.
+- **Nobody moves a number by doing less** (`§scorecard`). No reviewer drops,
+  downgrades or renames a finding, or approves sooner, for a number, a queue or
+  a pull request's age. No author narrows a change, weakens a test, hides a
+  limit or splits work to avoid a finding. First-pass rates are printed beside
+  the defects found after merge, so a laxer review shows as a problem.
+- **The author checklist** (contract `§author-checklist`,
+  `routines.authorChecklist`, template `.harness/author-checklist.md`): the
+  checks an author makes alone, read by every routine and session before a
+  plan and before every push.
+- **From reviewer to author** (`§learning`). Reviewers tag each Blocker and
+  Warning with where it should have been caught (`plan`, `author`, `gate`,
+  `review`), and a kind seen on three pull requests, or in two plans, must
+  become a gate, an author lesson or a checklist item. Learning PRs are
+  reviewed first within each priority band, with the same review.
+- **Holds are not findings** (`kit/review/prompt.md`). An approval not yet
+  given, a lane still running, an accepted risk and a declared limit are
+  listed under Holds, outside the counts. The bot emits `review-holds` and
+  `review-escapes` lines above `review-findings`.
+- **Binding plan notes** (`§plan-gate`). Notes for implementation are
+  numbered, at most five, and never carry a decision; more than that is
+  `changes`. Plans name the commit they were written against, and intake
+  checks the plan still fits before implementing. Plan review also checks
+  freshness, that each acceptance criterion maps to a test, everything that
+  reads the change, sibling plans and pull requests, and bounds.
+- **`kit/scripts/pr-body.mjs`** checks a pull request body before it is
+  opened: no closing keyword, no unticked box, a filled `Refs #` line, and the
+  headings in the new `pr.requiredHeadings`.
+
 ## v1.5.1 — 2027-01-02
 
 ### Fixed

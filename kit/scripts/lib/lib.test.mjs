@@ -30,6 +30,12 @@ test("validate reports actionable errors", () => {
   assert.match(validate({ gates: { web: { paths: "web/**", steps: [] } } })[0], /paths/);
   assert.match(validate({ lint: [{ glob: "*.ts" }] })[0], /command/);
   assert.match(validate({ protect: { checkPush: "no" } })[0], /checkPush must be true or false/);
+  assert.match(validate({ scorecard: { days: 0 } })[0], /scorecard.days/);
+  assert.match(validate({ scorecard: { origins: [{ branches: ["^x"] }] } })[0], /needs a name/);
+  assert.match(validate({ scorecard: { origins: [{ name: "a", branches: ["("] }] } })[0], /regexes/);
+  assert.match(validate({ scorecard: { exclude: "^bot/" } })[0], /scorecard.exclude/);
+  assert.match(validate({ pr: { requiredHeadings: [""] } })[0], /requiredHeadings/);
+  assert.deepEqual(validate({ scorecard: { days: 14, origins: [{ name: "a", labels: ["x"] }], exclude: [] }, pr: { requiredHeadings: ["Plan"] } }), []);
 });
 
 test("loadConfig: defaults without a file, merged with one", () => {

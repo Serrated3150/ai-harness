@@ -20,13 +20,13 @@ Everything `harness sync` writes and lists in `.harness/kit/manifest.json`:
 |-------------------|----------|
 | `.harness/kit/contract/ROUTINES.md` | The routine contract |
 | `.harness/kit/routines/*.md` | Base routines and the loader prompt |
-| `.harness/kit/scripts/**` | `sections`, `lessons`, `state`, `gates`, `verify`, `review-prompt`, `lib/` |
+| `.harness/kit/scripts/**` | `sections`, `lessons`, `state`, `rft`, `pr-body`, `gates`, `verify`, `review-prompt`, `lib/` |
 | `.harness/kit/hooks/harness-hook.mjs` | The hook engine |
 | `.harness/kit/review/prompt.md` | The review bot's base prompt |
 | `.harness/kit/manifest.json`, `VERSION` | What was synced, with hashes |
 | `.claude/skills/harness-*/` | Harness skills |
 | `.claude/agents/harness-*.md` | Harness subagents |
-| `.github/workflows/harness-*.yml` | Review bot, state snapshot, harness check |
+| `.github/workflows/harness-*.yml` | Review bot, state snapshot, scorecard, harness check |
 | The `harness-hook.mjs` entries in `.claude/settings.json` | Hook wiring (the rest of the file is yours) |
 
 **Projects never edit these.** Three things enforce that:
@@ -50,6 +50,7 @@ Everything else, in particular:
 | `.harness/routines/README.md` | The roster: which routines run, cadence, model, *Learns from* |
 | `.harness/lessons/*.md` | What your routines learn (written by them, through PRs) |
 | `.harness/review-checklist.md` | What the review bot checks in this project |
+| `.harness/author-checklist.md` | What an author checks before a plan and before every push |
 | `.claude/skills/*`, `.claude/agents/*` not named `harness-*` | Your own skills and agents |
 | `.claude/skills/steward/SKILL.md` | Your conventions for watching a PR. Claude Code reads it from a PR's head branch before acting on PR events, so it is the entry point; it follows `harness-steward` |
 | Hooks and permissions in `.claude/settings.json` other than the harness entries | Your own hooks and allowlist |
