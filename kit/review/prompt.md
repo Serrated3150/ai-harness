@@ -21,9 +21,12 @@ claim a file does not exist without checking for it.
 
 **Some working-tree files are the base branch's copy, not the PR's.** Before
 you start, the review action restores Claude configuration from the base
-branch for security: `.claude/**`, `.mcp.json`, `.claude.json`,
-`.gitmodules`, `.ripgreprc` and every `CLAUDE.md`. For those paths the
-working tree shows `{{BASE_REF}}`'s version.
+branch for security: `.claude/**`, `.husky/**`, `.mcp.json`, `.claude.json`,
+`.gitmodules`, `.ripgreprc`, and `AGENTS.md`, `CLAUDE.md` and
+`CLAUDE.local.md` at the repository root. For those paths the
+working tree shows `{{BASE_REF}}`'s version, and a file the PR adds is missing.
+On a PR whose author has no write access, `.npmrc`, `bunfig.toml`,
+`package.json` and tracked `node_modules/` files can be the base's copy too.
 
 - Read the PR's version with `git show HEAD:<path>`, never `Read` or `cat`.
 - Judge the change with `git diff origin/{{BASE_REF}}...HEAD -- <path>`.
