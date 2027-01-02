@@ -62,6 +62,19 @@ test("reads the text fed to a shell", () => {
   assert.deepEqual(subs("echo 'git push'; sh"), []);
 });
 
+test("reads what xargs is given on the command line", () => {
+  const push = (cmd) => gitCalls(cmd).map((c) => [c.sub, ...c.args].join(" "));
+  assert.deepEqual(push("xargs git push origin <<< main"), ["push origin main"]);
+  assert.deepEqual(push("echo main | xargs git push origin"), ["push origin main"]);
+  assert.deepEqual(push("echo push origin main | xargs -n 3 git"), ["push origin main"]);
+  assert.deepEqual(push("echo main | xargs -I{} git push origin {}"), ["push origin main"]);
+  assert.deepEqual(push("echo main | xargs -I % sh -c 'git push origin %'"), ["push origin main"]);
+  assert.deepEqual(push("xargs --replace git push origin HEAD:{} <<EOF\na\nmain\nEOF"), ["push origin HEAD:a", "push origin HEAD:main"]);
+  // Input that does not show: the call is still seen, without its arguments.
+  assert.deepEqual(push("git branch --list | xargs git push origin"), ["branch --list", "push origin"]);
+  assert.deepEqual(push("echo git push | xargs echo"), []);
+});
+
 test("text that mentions git is not a call", () => {
   assert.deepEqual(subs('git commit -m "never use git commit-tree; git push origin main"'), ["commit"]);
   assert.deepEqual(subs("git commit -m \"$(cat <<'EOF'\nfix: it's (not) git commit-tree\n\ngit update-ref HEAD x\nEOF\n)\" && git push"), ["commit", "push"]);

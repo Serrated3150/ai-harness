@@ -234,6 +234,26 @@ function stdinOf(cmd) {
   return texts;
 }
 
+/**
+ * The command lines `xargs` in `words` would run, given the text it reads; just
+ * `words` when there is no xargs, or its input does not show on the command line.
+ */
+function xargsLines(words, cmd) {
+  const at = words.findIndex((w) => base(w) === "xargs");
+  const runs = words.findIndex((w) => base(w) === "git" || SHELLS.has(base(w)));
+  if (at < 0 || runs < at) return [words];
+  const lines = [];
+  const flags = words.slice(at + 1, runs);
+  const flag = flags.findIndex((w) => /^(-I|-i|--replace)/.test(w));
+  let mark = null;
+  if (flag >= 0) mark = flags[flag] === "-I" ? flags[flag + 1] : flags[flag].replace(/^(-I|-i|--replace=?)/, "") || "{}";
+  for (const text of stdinOf(cmd)) {
+    if (mark) for (const line of text.split("\n").filter(Boolean)) lines.push(words.map((w, n) => (n < runs ? w : w.replaceAll(mark, () => line.trim()))));
+    else lines.push([...words, ...text.split(/[\s\0]+/).map((w) => w.replace(/["'\\]/g, "")).filter(Boolean)]);
+  }
+  return lines.length ? lines : [words];
+}
+
 /** Resolve `to` against `from`; null when either is unknown or `to` needs expansion. */
 function into(from, to) {
   if (to === undefined || /[$*?]|^~|^-$/.test(to)) return null;
@@ -274,25 +294,32 @@ export function gitCalls(src, cwd = ".", depth = 0) {
     }
     if (TEXT_ONLY.has(program)) continue;
     // Anything else may run git for us (env, xargs, timeout, find -exec …).
-    const shell = words.findIndex((w) => SHELLS.has(base(w)));
-    const git = words.findIndex((w) => base(w) === "git");
-    if (shell >= 0 && (git < 0 || shell < git)) {
-      const flag = words.findIndex((w, n) => n > shell && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(w));
-      if (flag >= 0) calls.push(...gitCalls(words[flag + 1], dir, depth + 1));
-      else for (const body of stdinOf(cmd)) calls.push(...gitCalls(body, dir, depth + 1));
-      continue;
-    }
-    if (git < 0) continue;
-    let at = git + 1;
-    let gitDir = dir;
-    for (; at < words.length && words[at].startsWith("-"); at++) {
-      if (words[at] === "-C") gitDir = into(gitDir, words[++at]);
-      else if (/^--(git-dir|work-tree)(=|$)/.test(words[at])) {
-        gitDir = null;
-        if (!words[at].includes("=")) at++;
-      } else if (GIT_VALUE_FLAGS.has(words[at])) at++;
-    }
-    if (at < words.length) calls.push({ sub: words[at], args: words.slice(at + 1), dir: gitDir });
+    for (const line of xargsLines(words, cmd)) calls.push(...callsIn(line, cmd, dir, depth));
   }
+  return calls;
+}
+
+/** The git calls one simple command makes. */
+function callsIn(words, cmd, dir, depth) {
+  const calls = [];
+  const shell = words.findIndex((w) => SHELLS.has(base(w)));
+  const git = words.findIndex((w) => base(w) === "git");
+  if (shell >= 0 && (git < 0 || shell < git)) {
+    const flag = words.findIndex((w, n) => n > shell && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(w));
+    if (flag >= 0) calls.push(...gitCalls(words[flag + 1], dir, depth + 1));
+    else for (const body of stdinOf(cmd)) calls.push(...gitCalls(body, dir, depth + 1));
+    return calls;
+  }
+  if (git < 0) return calls;
+  let at = git + 1;
+  let gitDir = dir;
+  for (; at < words.length && words[at].startsWith("-"); at++) {
+    if (words[at] === "-C") gitDir = into(gitDir, words[++at]);
+    else if (/^--(git-dir|work-tree)(=|$)/.test(words[at])) {
+      gitDir = null;
+      if (!words[at].includes("=")) at++;
+    } else if (GIT_VALUE_FLAGS.has(words[at])) at++;
+  }
+  if (at < words.length) calls.push({ sub: words[at], args: words.slice(at + 1), dir: gitDir });
   return calls;
 }
