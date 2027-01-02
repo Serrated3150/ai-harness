@@ -5,6 +5,8 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.3.1 — 2027-01-02
+
 ### Changed
 
 - **Action pins**: `actions/setup-node` v7.1.0 → v7.2.0 and
