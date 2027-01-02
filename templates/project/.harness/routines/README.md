@@ -22,4 +22,5 @@ for routines of your own.
 Each scheduled task's prompt is the loader in
 [`.harness/kit/routines/LOADER.md`](../kit/routines/LOADER.md). Changes to an
 overlay, to `shared.md` or to the *Learns from* column bind routines, so they
-wait for the owner (contract §learning).
+wait for the owner, or for the approver `.harness/PROJECT.md` delegates to
+(contract §learning).

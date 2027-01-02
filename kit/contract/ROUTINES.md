@@ -465,6 +465,13 @@ Routines improve their own instructions from evidence, through reviewed PRs.
 - **Who merges.** No routine merges a learning PR it opened. The PR reviewer
   never merges a change to its own rules, `shared.md`, the *Learns from*
   column, or any routine's overlay or base; those wait for the owner.
+  **Delegated approval:** the project overlay may name an independent reviewer
+  (for example, a subagent in `.claude/agents/`) whose approval of the PR's head
+  stands in for the owner's here. The PR reviewer may then merge such a PR that
+  it did not open. The approver did not write the change, and it fails closed:
+  no verdict means no approval. A change to the approver itself (its
+  instructions, what it judges, when it must run, what its verdict allows) or to
+  the delegation always waits for the owner.
 - **Loading by section.** Routines that need most of the contract load their
   profile at the start of a run. Routines that only cite it load sections when
   they reach them; pre-loading costs those routines more than it saves.
