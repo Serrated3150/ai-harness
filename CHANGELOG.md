@@ -5,6 +5,8 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.5.0 — 2027-01-02
+
 ### Added
 
 - **Delegated approval for learning PRs** (contract `§learning`). A project
