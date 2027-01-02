@@ -231,7 +231,6 @@ function commitVerdict(ctx, args, cmd) {
   const ours = (f) => !changed || changed.has(f.path);
   // Without --no-renames a renamed file is listed as "old => new" and matches no rule.
   const files = parseNumstat(git([...diffArgs, "--numstat", "--no-renames"], ctx.root), true).filter(ours);
-  if (!files.length) return null;
   const syncing = /HARNESS_SYNC=1/.test(cmd);
   for (const f of files) {
     if (syncing && ctx.owned.has(f.path)) continue;
@@ -248,7 +247,10 @@ function commitVerdict(ctx, args, cmd) {
     const t = git(["show", `HEAD:${p}`], ctx.root);
     return t == null ? 0 : t.split("\n").length;
   };
-  const numstat = parseNumstat(git([...diffArgs, "--numstat"], ctx.root)).filter(ours);
+  // A merge settled by taking the default branch's copy can still throw away
+  // what this branch had added, so a file the branch touched stays guarded.
+  const touched = new Set((changed && git(["diff", "--name-only", "--no-renames", `${ctx.main}...HEAD`], ctx.root) || "").split("\n"));
+  const numstat = parseNumstat(git([...diffArgs, "--numstat"], ctx.root)).filter((f) => ours(f) || touched.has(f.path));
   const gutted = guttedFiles(numstat, lines, ctx.cfg.protect.guttedMinDeleted);
   if (gutted.length)
     return `The staged diff removes most of ${gutted.map((f) => `${f.path} (+${f.added} −${f.deleted})`).join(", ")}. Check \`git diff --cached --stat\` against what the change was meant to be. If intended, re-run the commit prefixed with HARNESS_ALLOW_LARGE_DELETION=1 and say why in the message.`;

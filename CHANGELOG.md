@@ -5,6 +5,16 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+### Fixed
+
+- **The hook lost track of some command lines** and did not check a `git push`
+  or `git commit` later in the same call. `$((1 << 4))` was read as a heredoc,
+  `$'don\'t'` and `"${x:-"it's"}"` upset the quoting, and text piped or passed
+  to a shell (`echo … | sh`, `cat <<EOF | bash`, `bash <<< …`) was not read.
+- **A merge could drop a branch's own work unnoticed.** Since v1.3.0 the guard
+  against gutting a file skipped any file left identical to the default
+  branch's copy. It now skips only files the branch had not changed.
+
 ## v1.3.1 — 2027-01-02
 
 ### Changed

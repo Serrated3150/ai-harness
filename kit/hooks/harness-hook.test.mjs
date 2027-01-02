@@ -200,6 +200,33 @@ test("merging or rebasing the default branch in is not a change to its immutable
   assert.match(p.bash("git commit -m x"), /0002\.sql/);
 });
 
+test("taking the default branch's copy in a merge may not drop the branch's own work", () => {
+  const p = project();
+  const many = (t) => Array.from({ length: 150 }, (_, n) => `${t}${n}\n`).join("");
+  p.put("app.txt", "a\n" + many("mine "));
+  p.commit("work");
+  p.git("merge", "-q", "--no-commit", "--no-ff", "main");
+  p.git("checkout", "main", "--", "app.txt");
+  assert.match(p.bash("git commit --no-edit"), /removes most of app\.txt/);
+  assert.equal(p.bash("HARNESS_ALLOW_LARGE_DELETION=1 git commit --no-edit"), null);
+
+  // A large deletion the default branch made itself still merges.
+  const q = project();
+  q.git("checkout", "-q", "main");
+  q.put("big.txt", many("line "));
+  q.commit("big");
+  q.git("checkout", "-q", "-B", "work");
+  q.put("app.txt", "b\n");
+  q.commit("work");
+  q.git("checkout", "-q", "main");
+  q.put("big.txt", "gone\n");
+  q.commit("shrink");
+  q.git("update-ref", "refs/remotes/origin/main", "main");
+  q.git("checkout", "-q", "work");
+  q.git("merge", "-q", "--no-commit", "--no-ff", "main");
+  assert.equal(q.bash("git commit --no-edit"), null);
+});
+
 test("renames and binary files do not slip past the commit check", () => {
   const p = project();
   p.git("mv", "db/0001.sql", "db/0009.sql");
