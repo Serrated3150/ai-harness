@@ -5,6 +5,8 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.3.2 — 2027-01-02
+
 ### Fixed
 
 - **The hook lost track of some command lines** and did not check a `git push`
