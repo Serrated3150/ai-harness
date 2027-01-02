@@ -26,6 +26,42 @@ test("finds git wherever a shell would run it", () => {
     assert.deepEqual(subs(cmd), ["commit-tree"], cmd);
 });
 
+test("does not lose a call after arithmetic, odd quoting or an expansion", () => {
+  for (const before of [
+    "x=$((1 << 4))",
+    "(( x = 1 << 4 ))",
+    'echo "$((1 << 4))"',
+    "echo $'don\\'t'",
+    'echo "${x:-"it\'s"}"',
+    "echo \"${x:-it's}\"",
+    "echo ${x:-'}'}",
+    "echo \"${x#'}'}\"",
+    "echo ${#x} ${x//\\'/}",
+    'echo "${x:-$(echo \')\')}"',
+    'echo $"it\'s"',
+    "cat <<< 'x'",
+    "echo \"it's\" a || true",
+  ])
+    for (const sep of ["\n", "; "]) assert.deepEqual(subs(`${before}${sep}git push`), ["push"], before);
+  assert.deepEqual(subs('echo "${x:-$(git commit-tree T)}" $(( $(git push) << 2 ))'), ["commit-tree", "push"]);
+});
+
+test("reads the text fed to a shell", () => {
+  for (const cmd of [
+    "echo 'git push' | sh",
+    'echo "cd /w && git push" | bash -s',
+    "printf 'git push\\n' | sudo bash",
+    "printf '%s\\n' 'git push' | tee log | sh",
+    "cat <<'EOF' | bash\ngit push\nEOF",
+    "bash <<< 'git push'",
+    "bash -c $'true\\ngit push'",
+  ])
+    assert.deepEqual([...new Set(subs(cmd))], ["push"], cmd);
+  assert.deepEqual(subs("echo 'git push' | grep push"), []);
+  assert.deepEqual(subs("echo 'git push' || sh"), []);
+  assert.deepEqual(subs("echo 'git push'; sh"), []);
+});
+
 test("text that mentions git is not a call", () => {
   assert.deepEqual(subs('git commit -m "never use git commit-tree; git push origin main"'), ["commit"]);
   assert.deepEqual(subs("git commit -m \"$(cat <<'EOF'\nfix: it's (not) git commit-tree\n\ngit update-ref HEAD x\nEOF\n)\" && git push"), ["commit", "push"]);
@@ -45,5 +81,5 @@ test("tracks the directory a call runs in", () => {
 });
 
 test("never throws on input it cannot follow", () => {
-  for (const cmd of ["git commit -m 'open", 'echo "$(', "`", "cat <<", "))((", "\\", "case x in a) git status;; esac", undefined]) assert.doesNotThrow(() => gitCalls(cmd));
+  for (const cmd of ["git commit -m 'open", 'echo "$(', "`", "cat <<", "))((", "\\", "case x in a) git status;; esac", "${", '"${x', "$'", "$((", "((", "|", "a |", "<<<", 'echo "$(('.repeat(5000), undefined]) assert.doesNotThrow(() => gitCalls(cmd));
 });

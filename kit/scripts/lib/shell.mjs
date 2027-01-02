@@ -1,8 +1,8 @@
 // Find the `git` calls in a shell command line, for the harness hook.
 //
 // A small reader, not a shell: it knows quotes, separators, comments,
-// redirects, heredocs, subshells, `$(…)`, backticks, `bash -c`, `bash <<EOF`
-// and `eval`, so that "git commit-tree" in a commit message or a heredoc is
+// redirects, heredocs, subshells, arithmetic, `${…}`, `$(…)`, backticks,
+// `bash -c`, `eval` and text fed to a shell (`bash <<EOF`, `echo … | sh`), so that "git commit-tree" in a commit message or a heredoc is
 // text and the same words as a command are a call. It expands nothing: a word
 // built from a variable or a substitution keeps its `$`. It never throws;
 // input it cannot follow yields fewer calls, and the hook fails open.
@@ -12,17 +12,66 @@ import { isAbsolute, join } from "node:path";
 const ENTER = { scope: "enter" };
 const LEAVE = { scope: "leave" };
 
-/** Simple commands in `src`, in order: { words, heredocs } plus scope marks around subshells. */
+const ESCAPES = { n: "\n", t: "\t", r: "\r" };
+
+/**
+ * Simple commands in `src`, in order: { words, heredocs, from } plus scope marks
+ * around subshells. `heredocs` holds here-strings too; `from` is the command
+ * whose output is piped into this one.
+ */
 export function shellCommands(src) {
   const s = String(src ?? "");
   const out = [];
   let i = 0;
   let pending = []; // heredocs whose body starts after the next newline
+  let arithmetic = 0; // inside $((…)) or ((…)), where << is a shift
 
   const nested = () => {
     out.push(ENTER);
     list(")");
     out.push(LEAVE);
+  };
+  // `i` is on the first of "((".
+  const arith = () => {
+    arithmetic++;
+    i++;
+    nested();
+    arithmetic--;
+  };
+  // `i` is on the `$` of `${`; leaves `i` after the matching `}`. Between double
+  // quotes a single quote is text, except in the pattern of a #, % or / expansion.
+  const parameter = (inDouble) => {
+    const quotes = !inDouble || /^\$\{!?[\w@*?-]+(\[[^\]]*\])?[#%/]/.test(s.slice(i, i + 200));
+    i += 2;
+    while (i < s.length && s[i] !== "}") {
+      if (s[i] === "\\") i += 2;
+      else if (s[i] === '"' || (s[i] === "'" && quotes)) quoted();
+      else if (!expansion(inDouble)) i++;
+    }
+    i++;
+  };
+  // Step over `$((…))`, `$(…)`, `${…}` or backticks at `i`; false when there is none.
+  const expansion = (inDouble) => {
+    if (s.startsWith("$((", i)) {
+      i++;
+      arith();
+    } else if (s.startsWith("$(", i)) {
+      i += 2;
+      const outer = arithmetic;
+      arithmetic = 0;
+      nested();
+      arithmetic = outer;
+    } else if (s.startsWith("${", i)) parameter(inDouble);
+    else if (s[i] === "`") backticks();
+    else return false;
+    return true;
+  };
+  // `i` is on the `$` of `$'`, where a backslash escapes even the quote.
+  const ansiQuoted = () => {
+    let text = "";
+    for (i += 2; i < s.length && s[i] !== "'"; i++) text += s[i] === "\\" && i + 1 < s.length ? (ESCAPES[s[++i]] ?? s[i]) : s[i];
+    i++;
+    return text;
   };
   const backticks = () => {
     let body = "";
@@ -39,14 +88,8 @@ export function shellCommands(src) {
         if (!/["\\$`\n]/.test(s[i + 1])) text += "\\";
         if (s[i + 1] !== "\n") text += s[i + 1];
         i += 2;
-      } else if (q === '"' && s[i] === "$" && s[i + 1] === "(") {
-        i += 2;
-        nested();
-        text += "$()";
-      } else if (q === '"' && s[i] === "`") {
-        backticks();
-        text += "$()";
-      } else text += s[i++];
+      } else if (q === '"' && expansion(true)) text += "$()";
+      else text += s[i++];
     }
     i++;
     return text;
@@ -70,10 +113,14 @@ export function shellCommands(src) {
   function list(close) {
     let cmd = { words: [], heredocs: [] };
     let cur = null;
-    let redirect = null; // what the next word is: "target" or a heredoc
+    let redirect = null; // what the next word is: "target", "string" or a heredoc
     const endWord = () => {
       if (cur === null) return;
       if (redirect === "target") redirect = null;
+      else if (redirect === "string") {
+        cmd.heredocs.push(cur);
+        redirect = null;
+      }
       else if (redirect) {
         pending.push({ ...redirect, delimiter: cur, cmd });
         redirect = null;
@@ -94,12 +141,12 @@ export function shellCommands(src) {
       } else if (c === "'" || c === '"') {
         const text = quoted();
         cur = (cur ?? "") + text;
-      } else if (c === "$" && s[i + 1] === "(") {
-        i += 2;
-        nested();
-        cur = (cur ?? "") + "$()";
-      } else if (c === "`") {
-        backticks();
+      } else if (c === "$" && s[i + 1] === "'") {
+        const text = ansiQuoted();
+        cur = (cur ?? "") + text;
+      } else if (c === "$" && s[i + 1] === '"') {
+        i++; // $"…" is a translated string: read it as "…"
+      } else if (expansion(false)) {
         cur = (cur ?? "") + "$()";
       } else if (c === "#" && cur === null) {
         while (i < s.length && s[i] !== "\n") i++;
@@ -117,7 +164,10 @@ export function shellCommands(src) {
           i += 2; // process substitution
           nested();
           cur = "$()";
-        } else if (s.startsWith("<<", i) && s[i + 2] !== "<") {
+        } else if (s.startsWith("<<<", i)) {
+          i += 3;
+          redirect = "string";
+        } else if (s.startsWith("<<", i) && !arithmetic) {
           i += 2;
           const stripTabs = s[i] === "-";
           if (stripTabs) i++;
@@ -127,14 +177,26 @@ export function shellCommands(src) {
           redirect = "target";
         }
       } else if (c === "(") {
-        i++;
         endCommand();
-        nested();
+        if (s[i + 1] === "(") arith();
+        else {
+          i++;
+          nested();
+        }
+      } else if (c === "|" && s[i + 1] !== "|") {
+        i += s[i + 1] === "&" ? 2 : 1;
+        endWord();
+        const from = cmd.words.length ? cmd : undefined;
+        endCommand();
+        cmd.from = from;
+      } else if (c === "|") {
+        i += 2;
+        endCommand();
       } else if (c === ")") {
         i++;
         endCommand();
         if (close) return;
-      } else if (c === ";" || c === "&" || c === "|") {
+      } else if (c === ";" || c === "&") {
         i++;
         endCommand();
       } else {
@@ -156,6 +218,22 @@ const PREFIX = /^(\w+\+?=.*|then|do|else|elif|if|while|until|!|\{|time)$/s;
 const GIT_VALUE_FLAGS = new Set(["-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"]);
 const base = (w) => w.split("/").pop();
 
+/** The text a command reads on stdin, as far as the command line itself shows it. */
+function stdinOf(cmd) {
+  if (cmd.heredocs.length) return cmd.heredocs;
+  const texts = [];
+  for (let c = cmd.from; c; c = c.from) {
+    texts.push(...c.heredocs);
+    const at = c.words.findIndex((w) => /^(echo|printf)$/.test(base(w)));
+    if (at < 0) continue;
+    const args = c.words.slice(at + 1).map((a) => a.replace(/\\n/g, "\n"));
+    // echo joins its arguments; printf may put each on a line of its own.
+    texts.push(args.filter((a) => !/^-[neE]+$/.test(a)).join(" "));
+    if (base(c.words[at]) === "printf") texts.push(args.join("\n"));
+  }
+  return texts;
+}
+
 /** Resolve `to` against `from`; null when either is unknown or `to` needs expansion. */
 function into(from, to) {
   if (to === undefined || /[$*?]|^~|^-$/.test(to)) return null;
@@ -172,7 +250,13 @@ export function gitCalls(src, cwd = ".", depth = 0) {
   if (depth > 4) return calls;
   let dir = cwd;
   const stack = [];
-  for (const cmd of shellCommands(src)) {
+  let commands;
+  try {
+    commands = shellCommands(src);
+  } catch {
+    return calls; // nested too deeply to follow
+  }
+  for (const cmd of commands) {
     if (cmd === ENTER) stack.push(dir);
     else if (cmd === LEAVE) dir = stack.pop() ?? null;
     if (!cmd.words) continue;
@@ -195,7 +279,7 @@ export function gitCalls(src, cwd = ".", depth = 0) {
     if (shell >= 0 && (git < 0 || shell < git)) {
       const flag = words.findIndex((w, n) => n > shell && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(w));
       if (flag >= 0) calls.push(...gitCalls(words[flag + 1], dir, depth + 1));
-      else for (const body of cmd.heredocs) calls.push(...gitCalls(body, dir, depth + 1));
+      else for (const body of stdinOf(cmd)) calls.push(...gitCalls(body, dir, depth + 1));
       continue;
     }
     if (git < 0) continue;
