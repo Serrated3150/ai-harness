@@ -38,6 +38,7 @@ test("the prompt warns that restored config paths are the base branch's copy", (
   const p = buildPrompt(template, vars);
   assert.match(p, /restores Claude configuration from the base\nbranch/);
   assert.match(p, /`\.claude\/\*\*`/);
+  for (const path of [".husky/**", "AGENTS.md", "CLAUDE.md", "CLAUDE.local.md"]) assert.ok(p.includes(`\`${path}\``), path);
   assert.match(p, /git show HEAD:<path>/);
   assert.match(p, /working tree shows `main`'s version/);
   assert.match(p, /Report only what you ran/);

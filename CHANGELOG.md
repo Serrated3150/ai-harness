@@ -5,6 +5,22 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+### Changed
+
+- **Action pins**: `actions/setup-node` v7.1.0 → v7.2.0 and
+  `anthropics/claude-code-action` v1.0.276 → v1.0.293 (Claude Code 2.1.335),
+  in this repository's workflows and the vendored ones. The action now skips
+  pull requests from forks by default, which `harness-review.yml` already did.
+
+### Fixed
+
+- **The review prompt names every path the action restores.** From v1.0.293
+  the action also restores the root `AGENTS.md` from the base branch, so on a
+  PR that edits it the bot would have read the old text as the PR's. The prompt
+  (`kit/review/prompt.md`) now lists it, with `CLAUDE.local.md` and `.husky/`,
+  which were missing, and says only the root `CLAUDE.md` is restored, not
+  every one.
+
 ## v1.3.0 — 2027-01-01
 
 Two new hook checks are on by default. To keep v1.2.2's behaviour, set
