@@ -29,6 +29,7 @@ test("validate reports actionable errors", () => {
   assert.match(validate({ markerPrefix: "Bad Prefix" })[0], /markerPrefix/);
   assert.match(validate({ gates: { web: { paths: "web/**", steps: [] } } })[0], /paths/);
   assert.match(validate({ lint: [{ glob: "*.ts" }] })[0], /command/);
+  assert.match(validate({ protect: { checkPush: "no" } })[0], /checkPush must be true or false/);
 });
 
 test("loadConfig: defaults without a file, merged with one", () => {

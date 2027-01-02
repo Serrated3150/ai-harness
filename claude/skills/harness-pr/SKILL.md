@@ -16,7 +16,9 @@ node .harness/kit/scripts/sections.mjs §implementation §status-labels §order
    `claude/issue-<n>-<slug>` from the default branch. Never push to the
    default branch; the harness hook refuses it.
 2. **Check the stat before each commit**: `git diff --cached --stat` must
-   match what you meant to change.
+   match what you meant to change. If the hook refuses the commit, fix what it
+   names or stop and report it. Never make the commit another way
+   (§hard-limits 11).
 3. **Gates**: run the `harness-gates` skill. Report SKIPPED gates honestly.
 4. **Docs and changelog**: as `.harness/PROJECT.md` says. If the project uses
    changelog fragments (`changelog.fragmentsDir`), add a fragment; never edit

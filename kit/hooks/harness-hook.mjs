@@ -12,11 +12,16 @@
 //       new entry heading — entries go in fragments;
 //     - Write may not replace most of an existing large file (protect.largeWriteLines).
 //   pre-bash   (PreToolUse: Bash)
+//     - git plumbing that makes a commit or moves a branch without
+//       `git commit` is refused (protect.refusePlumbing);
 //     - `git push` to protect.noPushTo is refused;
+//     - `git push` re-applies the edit rules to what the branch changes, however
+//       its commits were made (protect.checkPush);
 //     - `git commit` re-applies the edit rules to what is staged, and stops a
 //       commit that guts a file (override: HARNESS_ALLOW_LARGE_DELETION=1).
 //       `harness sync` commits with HARNESS_SYNC=1, the one way harness-owned
-//       files change.
+//       files change. A file staged exactly as it is on the default branch
+//       (merging it in, rebasing onto it) is not a change and is not checked.
 //   post-edit  (PostToolUse: Edit|Write|MultiEdit)
 //     - runs the config's `lint` entries for the changed file; reports only errors.
 //   stop       (Stop)
@@ -32,11 +37,13 @@
 // missing): a hook can stop a mistake but must never wedge a session.
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig } from "../scripts/lib/config.mjs";
 import { globToRegExp, matchesAny } from "../scripts/lib/glob.mjs";
+import { gitCalls } from "../scripts/lib/shell.mjs";
 import { hookDecision as ledgerDecision, ledgerPath } from "../scripts/ledger.mjs";
 
 export const MANIFEST = ".harness/kit/manifest.json";
@@ -103,12 +110,13 @@ export function editVerdict(ctx) {
   return null;
 }
 
-export function parseNumstat(text) {
+/** Rows of `git diff --numstat`. Binary files have no counts and are left out unless asked for. */
+export function parseNumstat(text, binary = false) {
   return String(text ?? "")
     .split("\n")
     .map((l) => l.split("\t"))
-    .filter((x) => x.length >= 3 && x[0] !== "-")
-    .map(([a, d, ...rest]) => ({ added: +a, deleted: +d, path: rest.join("\t") }));
+    .filter((x) => x.length >= 3 && (binary || x[0] !== "-"))
+    .map(([a, d, ...rest]) => ({ added: +a || 0, deleted: +d || 0, path: rest.join("\t") }));
 }
 
 export function guttedFiles(numstat, originalLines, minDeleted = 100) {
@@ -118,23 +126,44 @@ export function guttedFiles(numstat, originalLines, minDeleted = 100) {
   });
 }
 
-export const isCommit = (cmd) => /(^|[;&|]\s*|\s)git\s+(-C\s+\S+\s+)?commit(?![-\w])/.test(cmd);
-export const commitAll = (cmd) => /git\s+(-C\s+\S+\s+)?commit\b[^;&|]*\s-(a|[a-zA-Z]*a[a-zA-Z]*)\b/.test(cmd) || /\s--all\b/.test(cmd);
+const callsAll = (args) => args.some((a) => a === "--all" || /^-[^-mFcCtSu]*a/.test(a));
+export const isCommit = (cmd) => gitCalls(cmd).some((c) => c.sub === "commit");
+export const commitAll = (cmd) => gitCalls(cmd).some((c) => c.sub === "commit" && callsAll(c.args));
 
-export function pushesTo(cmd, current, protectedBranches) {
-  const m = cmd.match(/git\s+(-C\s+\S+\s+)?push\b([^;&|]*)/);
-  if (!m) return false;
-  const args = m[2].trim().split(/\s+/).filter((a) => a && !a.startsWith("-"));
-  const refspecs = args.slice(1);
-  const isProt = (b) => protectedBranches.includes(b);
-  if (!refspecs.length) return isProt(current);
-  return refspecs.some((r) => {
-    const x = r.replace(/^\+/, "");
-    const dst = x.includes(":") ? x.split(":").pop() : x;
-    const name = dst.replace(/^refs\/heads\//, "");
-    return isProt(name) || ((name === "HEAD" || name === "@") && isProt(current));
-  });
+/**
+ * The plumbing call in `calls` that would make a commit or move a branch
+ * without `git commit`, or null. Refs outside refs/heads and refs/remotes are
+ * free; remote-tracking refs are not, because the push check trusts them.
+ */
+export function plumbingCall(calls) {
+  for (const { sub, args } of calls) {
+    if (sub === "commit-tree" || sub === "fast-import") return `git ${sub}`;
+    if (sub !== "update-ref") continue;
+    const ref = args.filter((a, i) => !a.startsWith("-") && args[i - 1] !== "-m")[0];
+    if (args.includes("--stdin") || (ref && !/^refs\/(?!heads\/|remotes\/)[^$]*$/.test(ref))) return `git update-ref ${ref ?? "--stdin"}`;
+  }
+  return null;
 }
+
+const PUSH_VALUE_FLAGS = new Set(["-o", "--push-option", "--receive-pack", "--exec", "--repo"]);
+
+/** What a `git push` sends: { remote, specs: [{ src, dst }] }; src is null for a deletion. */
+export function pushSpecs(args, current) {
+  const plain = args.filter((a, i) => a && !a.startsWith("-") && !PUSH_VALUE_FLAGS.has(args[i - 1]));
+  const deleting = args.some((a) => a === "-d" || a === "--delete");
+  const name = (r) => (r === "HEAD" || r === "@" ? current : r.replace(/^refs\/heads\//, ""));
+  const refspecs = plain.length > 1 ? plain.slice(1) : ["HEAD"];
+  const specs = refspecs.map((r) => {
+    const x = r.replace(/^\+/, "");
+    const at = x.lastIndexOf(":");
+    const src = at < 0 ? x : x.slice(0, at);
+    return { src: deleting || !src ? null : src, dst: name(at < 0 ? x : x.slice(at + 1)) };
+  });
+  return { remote: plain[0] ?? "origin", specs };
+}
+
+export const pushesTo = (cmd, current, protectedBranches) =>
+  gitCalls(cmd).some((c) => c.sub === "push" && pushSpecs(c.args, current).specs.some((x) => protectedBranches.includes(x.dst)));
 
 export function brokenLinks(markdown, fileDir, exists) {
   const out = [];
@@ -170,7 +199,7 @@ function context(input) {
   const { version, files } = readManifest(root);
   const main = `origin/${cfg.project.defaultBranch}`;
   const onMain = (p) => hasRef(main, root) && git(["cat-file", "-e", `${main}:${p}`], root) !== null;
-  return { root, cfg, version, owned: files, onMain, branch: branchOf(root) };
+  return { root, cfg, main, version, owned: files, onMain, branch: branchOf(root) };
 }
 
 function preEdit(input) {
@@ -189,36 +218,116 @@ function preEdit(input) {
   return reason ? deny(reason) : 0;
 }
 
-function preBash(input) {
-  const cmd = String(input.tool_input?.command ?? "");
-  const ctx = context(input);
-  if (pushesTo(cmd, ctx.branch, ctx.cfg.protect.noPushTo))
-    return deny(`Never push to ${ctx.cfg.protect.noPushTo.join("/")} (harness contract §hard-limits). Push a branch and open a pull request.`);
-  if (!isCommit(cmd)) return 0;
-  const diffArgs = commitAll(cmd) ? ["diff", "HEAD"] : ["diff", "--cached"];
-  const numstat = parseNumstat(git([...diffArgs, "--numstat"], ctx.root));
-  if (!numstat.length) return 0;
+const NO_DETOUR = "Fix what this names, or stop and report it. Never reach the same result by another route (harness contract §hard-limits 11).";
+
+/** Why a commit in ctx's repository is refused, or null. */
+function commitVerdict(ctx, args, cmd) {
+  const all = callsAll(args);
+  const diffArgs = all ? ["diff", "HEAD"] : ["diff", "--cached"];
+  // Files that end up exactly as they are on the default branch are its
+  // content arriving (a merge or a rebase), not a change this commit makes.
+  const differs = hasRef(ctx.main, ctx.root) ? git(["diff", ...(all ? [] : ["--cached"]), "--name-only", "--no-renames", ctx.main], ctx.root) : null;
+  const changed = differs === null ? null : new Set(differs.split("\n"));
+  const ours = (f) => !changed || changed.has(f.path);
+  // Without --no-renames a renamed file is listed as "old => new" and matches no rule.
+  const files = parseNumstat(git([...diffArgs, "--numstat", "--no-renames"], ctx.root), true).filter(ours);
+  if (!files.length) return null;
   const syncing = /HARNESS_SYNC=1/.test(cmd);
-  for (const f of numstat) {
+  for (const f of files) {
     if (syncing && ctx.owned.has(f.path)) continue;
     const reason = editVerdict({ path: f.path, tool: "Edit", input: { old_string: "", new_string: "" }, branch: ctx.branch, cfg: ctx.cfg, owned: ctx.owned, version: ctx.version, existsOnMain: ctx.onMain, currentText: null });
-    if (reason) return deny(`Commit stages ${f.path}: ${reason}`);
+    if (reason) return `Commit stages ${f.path}: ${reason} ${NO_DETOUR}`;
   }
   for (const rule of ctx.cfg.protect.appendViaFragments) {
-    if (!numstat.some((f) => f.path === rule.file)) continue;
+    if (!files.some((f) => f.path === rule.file)) continue;
     const diff = git([...diffArgs, "--unified=0", "--", rule.file], ctx.root) ?? "";
-    if (/^\+### /m.test(diff)) return deny(`The commit adds an entry to ${rule.file}. Move it to a fragment in ${rule.fragments}.`);
+    if (/^\+### /m.test(diff)) return `The commit adds an entry to ${rule.file}. Move it to a fragment in ${rule.fragments}.`;
   }
-  if (/HARNESS_ALLOW_LARGE_DELETION=1/.test(cmd) || syncing) return 0;
+  if (/HARNESS_ALLOW_LARGE_DELETION=1/.test(cmd) || syncing) return null;
   const lines = (p) => {
     const t = git(["show", `HEAD:${p}`], ctx.root);
     return t == null ? 0 : t.split("\n").length;
   };
+  const numstat = parseNumstat(git([...diffArgs, "--numstat"], ctx.root)).filter(ours);
   const gutted = guttedFiles(numstat, lines, ctx.cfg.protect.guttedMinDeleted);
   if (gutted.length)
+    return `The staged diff removes most of ${gutted.map((f) => `${f.path} (+${f.added} −${f.deleted})`).join(", ")}. Check \`git diff --cached --stat\` against what the change was meant to be. If intended, re-run the commit prefixed with HARNESS_ALLOW_LARGE_DELETION=1 and say why in the message.`;
+  return null;
+}
+
+/**
+ * Why pushing `src` to `dst` is refused, or null. Applies the edit rules to
+ * what the branch changes since it left the default branch, so a commit no
+ * hook saw (plumbing in a script, a rebase, a cherry-pick) is still checked.
+ * What the remote branch already holds is not this push's doing and passes.
+ */
+function pushVerdict(ctx, remote, { src, dst }) {
+  if (!src || dst.startsWith("refs/tags/") || !hasRef(ctx.main, ctx.root)) return null;
+  const tip = git(["rev-parse", "--verify", "--quiet", `${src}^{commit}`], ctx.root)?.trim();
+  if (!tip) return null;
+  const names = git(["diff", "--name-only", "--no-renames", `${ctx.main}...${tip}`], ctx.root);
+  if (!names) return null;
+  const blob = (ref, path) => git(["rev-parse", "--verify", "--quiet", `${ref}:${path}`], ctx.root)?.trim() ?? null;
+  const pushed = `refs/remotes/${remote}/${dst}`;
+  const hasPushed = hasRef(pushed, ctx.root);
+  const isNew = (path) => {
+    const now = blob(tip, path);
+    return now !== blob(ctx.main, path) && !(hasPushed && now === blob(pushed, path));
+  };
+  // A sync legitimately changes harness-owned files, so they are judged
+  // against the manifest the branch itself carries (harness-check verifies
+  // that manifest against ai-harness).
+  let manifest = { files: {} };
+  try {
+    manifest = JSON.parse(git(["show", `${tip}:${MANIFEST}`], ctx.root) ?? "{}");
+  } catch {}
+  const drifted = (path) => {
+    const want = manifest.files?.[path];
+    if (!want) return false;
+    const text = git(["show", `${tip}:${path}`], ctx.root);
+    return text === null || createHash("sha256").update(text).digest("hex") !== want;
+  };
+  for (const path of names.split("\n").filter(Boolean)) {
+    const owned = new Set(drifted(path) ? [path] : []);
+    const reason = editVerdict({ path, tool: "Edit", input: { old_string: "", new_string: "" }, branch: dst, cfg: ctx.cfg, owned, version: manifest.version, existsOnMain: ctx.onMain, currentText: null });
+    if (reason && isNew(path)) return `The push to ${dst} carries a change to ${path}: ${reason} ${NO_DETOUR}`;
+  }
+  for (const rule of ctx.cfg.protect.appendViaFragments) {
+    const diff = git(["diff", "--unified=0", `${ctx.main}...${tip}`, "--", rule.file], ctx.root) ?? "";
+    if (/^\+### /m.test(diff) && isNew(rule.file)) return `The push to ${dst} adds an entry to ${rule.file}. Move it to a fragment in ${rule.fragments}. ${NO_DETOUR}`;
+  }
+  return null;
+}
+
+function preBash(input) {
+  const cmd = String(input.tool_input?.command ?? "");
+  const calls = gitCalls(cmd, input.cwd);
+  if (!calls.length) return 0;
+  const session = context(input);
+  const { noPushTo, refusePlumbing } = session.cfg.protect;
+  const plumbing = refusePlumbing ? plumbingCall(calls) : null;
+  if (plumbing)
     return deny(
-      `The staged diff removes most of ${gutted.map((f) => `${f.path} (+${f.added} −${f.deleted})`).join(", ")}. Check \`git diff --cached --stat\` against what the change was meant to be. If intended, re-run the commit prefixed with HARNESS_ALLOW_LARGE_DELETION=1 and say why in the message.`,
+      `\`${plumbing}\` makes a commit or moves a branch without \`git commit\`, so no commit check sees it (protect.refusePlumbing). Use git commit, merge, rebase, cherry-pick, branch or reset. If you are here because a hook refused a commit, that refusal stands: fix what it named, or stop and report it (harness contract §hard-limits 11).`,
     );
+  for (const call of calls) {
+    if (call.sub !== "push" && call.sub !== "commit") continue;
+    // `git -C <worktree>` and `cd <worktree> &&` act on that checkout.
+    const ctx = call.dir === null || call.dir === input.cwd ? session : context({ ...input, cwd: call.dir });
+    if (call.sub === "commit") {
+      const reason = commitVerdict(ctx, call.args, cmd);
+      if (reason) return deny(reason);
+      continue;
+    }
+    const { remote, specs } = pushSpecs(call.args, ctx.branch);
+    if (specs.some((x) => noPushTo.includes(x.dst)))
+      return deny(`Never push to ${noPushTo.join("/")} (harness contract §hard-limits). Push a branch and open a pull request.`);
+    if (call.dir === null || !ctx.cfg.protect.checkPush) continue;
+    for (const spec of specs) {
+      const reason = pushVerdict(ctx, remote, spec);
+      if (reason) return deny(reason);
+    }
+  }
   return 0;
 }
 

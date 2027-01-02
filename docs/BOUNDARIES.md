@@ -33,7 +33,8 @@ Everything `harness sync` writes and lists in `.harness/kit/manifest.json`:
 
 - the harness hook refuses an edit, naming this page;
 - the hook refuses a commit that stages one, unless the commit carries
-  `HARNESS_SYNC=1`;
+  `HARNESS_SYNC=1`, and a push that carries one that differs from the
+  branch's own manifest;
 - the `harness-check` workflow fails a PR whose harness files differ from the
   manifest, and re-derives a changed manifest from ai-harness itself.
 
