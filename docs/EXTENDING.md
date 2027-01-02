@@ -139,6 +139,17 @@ Routines record lessons in `.harness/lessons/<slug>.md` through reviewed PRs
 A lesson that would help every project belongs upstream: open an issue
 linking it.
 
+Changes that bind routines (`shared.md`, the *Learns from* column, an overlay)
+wait for the owner by default. To delegate that, name an independent reviewer in
+`.harness/PROJECT.md` and add it under `.claude/agents/` (contract `§learning`,
+*Delegated approval*):
+
+```markdown
+- **Delegated approval:** the `gatekeeper` agent approves learning PRs and
+  changes to the routines' rules in the owner's place (contract §learning).
+  A change that loosens the `gatekeeper` or widens this rule stays the owner's.
+```
+
 ## What is not an extension point
 
 - **Editing anything under `.harness/kit/`** or a `harness-*` skill, agent or

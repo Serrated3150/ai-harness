@@ -35,6 +35,10 @@ TODO: what counts as the trust boundary here (auth, roles, access policies,
 secrets, payments…). Plans touching it are full plans and escalate to the owner
 (contract §plan-gate). List any other owner-only gates.
 
+Optional: name an independent reviewer that approves changes to the routines'
+own rules in the owner's place (contract §learning, *Delegated approval*).
+Delete this paragraph to keep them with the owner.
+
 ## Docs and changelog
 
 TODO: which doc each kind of change updates, and how changelog entries are
