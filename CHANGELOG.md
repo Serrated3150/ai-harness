@@ -10,8 +10,9 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 - **Delegated approval for learning PRs** (contract `§learning`). A project
   overlay may name an independent reviewer whose approval stands in for the
   owner's on changes to `shared.md`, the *Learns from* column and routine
-  overlays. Without one, they wait for the owner as before. A change to that
-  reviewer, or to the delegation, always waits for the owner.
+  overlays. Without one, they wait for the owner as before. The
+  reviewer may approve a stricter version of itself. A change that loosens it, or
+  widens the delegation, always waits for the owner.
 
 ## v1.3.2 — 2027-01-02
 

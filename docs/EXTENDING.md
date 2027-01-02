@@ -143,7 +143,7 @@ wait for the owner by default. To delegate that, name an independent reviewer in
 ```markdown
 - **Delegated approval:** the `gatekeeper` agent approves learning PRs and
   changes to the routines' rules in the owner's place (contract §learning).
-  Changes to `.claude/agents/gatekeeper.md` or to this rule stay the owner's.
+  A change that loosens the `gatekeeper` or widens this rule stays the owner's.
 ```
 
 ## What is not an extension point
