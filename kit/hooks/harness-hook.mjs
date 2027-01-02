@@ -13,7 +13,8 @@
 //     - Write may not replace most of an existing large file (protect.largeWriteLines).
 //   pre-bash   (PreToolUse: Bash)
 //     - git plumbing that makes a commit or moves a branch without
-//       `git commit` is refused (protect.refusePlumbing);
+//       `git commit`, or moves or deletes the local origin/<defaultBranch> the
+//       checks compare against, is refused (protect.refusePlumbing);
 //     - `git push` to protect.noPushTo is refused;
 //     - `git push` re-applies the edit rules to what the branch changes, however
 //       its commits were made (protect.checkPush);
@@ -130,13 +131,53 @@ const callsAll = (args) => args.some((a) => a === "--all" || /^-[^-mFcCtSu]*a/.t
 export const isCommit = (cmd) => gitCalls(cmd).some((c) => c.sub === "commit");
 export const commitAll = (cmd) => gitCalls(cmd).some((c) => c.sub === "commit" && callsAll(c.args));
 
+const FETCH_VALUE_FLAGS = new Set(["-j", "--jobs", "-o", "--server-option", "-s", "--strategy", "-X", "--strategy-option", "--depth", "--deepen", "--shallow-since", "--shallow-exclude", "--upload-pack", "--negotiation-tip", "--filter", "--refmap", "--recurse-submodules-default"]);
+
+/** May a ref pattern (`*`, or a `$…` this cannot expand) name `ref`? */
+const mayName = (pattern, ref) => new RegExp(`^${pattern.split(/(?:\*|\$\(\)|\$\{?\w+\}?)+/).map((x) => x.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(ref);
+
+/**
+ * Does this call move or delete `main` (origin/<defaultBranch>), the local
+ * ref the commit and push checks compare against, other than by mirroring the
+ * remote's own branch? Refspecs from the remote to any other ref are free.
+ */
+export function movesMain({ sub, args }, main) {
+  const remote = main.slice(0, main.indexOf("/"));
+  const ref = `refs/remotes/${main}`;
+  const plain = (valued) => args.filter((a, i) => a && !a.startsWith("-") && !valued.has(args[i - 1]));
+  const has = (short, ...long) => args.some((a) => long.includes(a) || new RegExp(`^-[a-zA-Z]*[${short}]`).test(a));
+  const none = new Set();
+  if (sub === "branch") return has("dD", "--delete") && has("r", "--remotes") && plain(none).some((a) => mayName(a, main));
+  if (sub === "remote") return ["remove", "rm", "rename"].includes(plain(none)[0]) && plain(none)[1] === remote;
+  if (sub === "symbolic-ref") return plain(new Set(["-m"])).length + (has("d", "--delete") ? 1 : 0) > 1 && plain(new Set(["-m"]))[0] === ref;
+  if (sub !== "fetch" && sub !== "pull" && sub !== "push") return false;
+  const pushing = sub === "push";
+  const [from, ...specs] = plain(pushing ? PUSH_VALUE_FLAGS : FETCH_VALUE_FLAGS);
+  // A push to the remote itself writes the remote's refs, not ours.
+  if (pushing && from === remote) return false;
+  if (pushing && has("d", "--delete")) return specs.some((x) => [ref, ref.slice(5), main].includes(x));
+  const refmaps = args.flatMap((a, i) => (a.startsWith("--refmap=") ? [a.slice(9)] : args[i - 1] === "--refmap" ? [a] : []));
+  return [...specs, ...refmaps].some((spec) => {
+    const at = spec.lastIndexOf(":");
+    if (at < 0) return false;
+    const src = spec.slice(0, at).replace(/^\+/, "");
+    const dst = spec.slice(at + 1).replace(/^remotes\//, "refs/remotes/");
+    if (pushing) return dst === main || (dst.startsWith("refs/remotes/") && mayName(dst, ref));
+    if (!dst.startsWith("refs/remotes/") || !mayName(dst, ref)) return false;
+    return from !== remote || dst !== `refs/remotes/${remote}/${src.replace(/^(refs\/)?heads\//, "")}`;
+  });
+}
+
 /**
  * The plumbing call in `calls` that would make a commit or move a branch
  * without `git commit`, or null. Refs outside refs/heads and refs/remotes are
  * free; remote-tracking refs are not, because the push check trusts them.
+ * `main` is the remote-tracking ref of the default branch.
  */
-export function plumbingCall(calls) {
-  for (const { sub, args } of calls) {
+export function plumbingCall(calls, main = "origin/main") {
+  for (const call of calls) {
+    const { sub, args } = call;
+    if (movesMain(call, main)) return `git ${sub} ${args.join(" ")}`;
     if (sub === "commit-tree" || sub === "fast-import") return `git ${sub}`;
     if (sub !== "update-ref") continue;
     const ref = args.filter((a, i) => !a.startsWith("-") && args[i - 1] !== "-m")[0];
@@ -307,10 +348,10 @@ function preBash(input) {
   if (!calls.length) return 0;
   const session = context(input);
   const { noPushTo, refusePlumbing } = session.cfg.protect;
-  const plumbing = refusePlumbing ? plumbingCall(calls) : null;
+  const plumbing = refusePlumbing ? plumbingCall(calls, session.main) : null;
   if (plumbing)
     return deny(
-      `\`${plumbing}\` makes a commit or moves a branch without \`git commit\`, so no commit check sees it (protect.refusePlumbing). Use git commit, merge, rebase, cherry-pick, branch or reset. If you are here because a hook refused a commit, that refusal stands: fix what it named, or stop and report it (harness contract §hard-limits 11).`,
+      `\`${plumbing}\` makes a commit or moves a branch without \`git commit\`, or changes the local ${session.main} that the checks compare against, so no check sees the change (protect.refusePlumbing). To update ${session.main}, run \`git fetch ${session.main.split("/")[0]}\`. Use git commit, merge, rebase, cherry-pick, branch or reset. If you are here because a hook refused a commit, that refusal stands: fix what it named, or stop and report it (harness contract §hard-limits 11).`,
     );
   for (const call of calls) {
     if (call.sub !== "push" && call.sub !== "commit") continue;

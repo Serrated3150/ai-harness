@@ -34,7 +34,7 @@ fails open on it.
 | `protect.botBranchOnly` | `[]` | `[{ "paths": [glob], "branches": [regex], "why"?: text }]`: matching paths change only on matching branches |
 | `protect.appendViaFragments` | `[]` | `[{ "file": path, "fragments": dir }]`: never rewrite the file or add an entry heading (`###`); use fragments |
 | `protect.noPushTo` | `["main","master"]` | Branches `git push` may not target |
-| `protect.refusePlumbing` | `true` | Refuse `git commit-tree`, `git fast-import` and `git update-ref` on a branch, `HEAD` or a remote-tracking ref: they make commits no commit check sees |
+| `protect.refusePlumbing` | `true` | Refuse `git commit-tree`, `git fast-import` and `git update-ref` on a branch, `HEAD` or a remote-tracking ref: they make commits no commit check sees. Also refuse moving or deleting the local `origin/<defaultBranch>` the checks compare against (a `fetch`, `pull` or local `push` refspec that is not the remote's own branch, `branch -d -r`, `remote remove`, `symbolic-ref`) |
 | `protect.checkPush` | `true` | `git push` re-applies `immutableOnMain`, `botBranchOnly`, `appendViaFragments` and harness ownership to what the branch changes, however its commits were made. What the remote branch already holds passes |
 | `protect.largeWriteLines` | `200` | A Write may not replace a file at least this long with less than half of it |
 | `protect.guttedMinDeleted` | `100` | A commit deleting at least this many lines (and most of a file) is stopped |

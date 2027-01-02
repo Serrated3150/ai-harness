@@ -127,6 +127,55 @@ test("plumbing that bypasses git commit is recognised", () => {
   assert.equal(hit("git commit -m 'refuse git commit-tree'"), null);
 });
 
+test("moving or deleting the local default branch ref is recognised, mirroring it is not", () => {
+  const hit = (cmd) => plumbingCall(gitCalls(cmd));
+  for (const cmd of [
+    "git fetch . +refs/stash:refs/remotes/origin/main",
+    "git fetch --depth 1 . x:remotes/origin/main",
+    "git fetch origin x:refs/remotes/origin/main",
+    "git fetch origin '+refs/heads/x/*:refs/remotes/origin/*'",
+    'git fetch origin "x:refs/remotes/origin/$B"',
+    "git fetch --refmap=x:refs/remotes/origin/main . x",
+    "git pull . x:refs/remotes/origin/main",
+    "git push . x:origin/main",
+    "git push . +x:refs/remotes/origin/main",
+    "git push -f ../r x:refs/remotes/origin/main",
+    "git push . :refs/remotes/origin/main",
+    "git push . --delete origin/main",
+    "git branch -d -r origin/main",
+    "git branch -rD origin/main",
+    "git branch --delete --remotes origin/main",
+    "git remote remove origin",
+    "git remote rename origin old",
+    "git symbolic-ref refs/remotes/origin/main refs/heads/x",
+    "git symbolic-ref -d refs/remotes/origin/main",
+  ]) assert.ok(hit(cmd), cmd);
+  for (const cmd of [
+    "git fetch",
+    "git fetch -q --prune origin",
+    "git fetch origin main",
+    "git fetch --depth 1 origin +refs/heads/main:refs/remotes/origin/main",
+    "git fetch origin main:refs/remotes/origin/main",
+    "git fetch origin '+refs/heads/*:refs/remotes/origin/*'",
+    'git fetch origin "$B:refs/remotes/origin/$B"',
+    "git fetch origin pull/12/head:refs/remotes/origin/pr/12",
+    "git fetch origin '+refs/pull/*/head:refs/remotes/origin/pr/*'",
+    "git fetch origin pull/12/head:pr-12",
+    "git fetch upstream '+refs/heads/*:refs/remotes/upstream/*'",
+    "git pull --rebase origin main",
+    "git push -u origin work",
+    "git push . work:other",
+    "git branch -d -r origin/old",
+    "git branch -r",
+    "git branch -D main-copy",
+    "git remote -v",
+    "git remote remove fork",
+    "git symbolic-ref refs/remotes/origin/HEAD",
+    "git symbolic-ref refs/remotes/origin/main",
+  ]) assert.equal(hit(cmd), null, cmd);
+  assert.ok(plumbingCall(gitCalls("git fetch . x:refs/remotes/origin/trunk"), "origin/trunk"));
+});
+
 // --- against real repositories ---------------------------------------------
 
 const HOOK = fileURLToPath(new URL("./harness-hook.mjs", import.meta.url));

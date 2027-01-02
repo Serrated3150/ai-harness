@@ -5,6 +5,20 @@ All notable changes to ai-harness. Projects pin a version and upgrade with
 
 ## Unreleased
 
+## v1.5.1 — 2027-01-02
+
+### Fixed
+
+- **The hook's checks could be blinded by changing `origin/<defaultBranch>`
+  locally.** The commit and push checks compare against that ref, and only
+  `git update-ref` on it was refused. A `fetch`, `pull` or local `push` refspec
+  that writes anything but the remote's own branch to it, `git symbolic-ref`,
+  `git branch -d -r` and `git remote remove` or `rename` are now refused too
+  (`protect.refusePlumbing`). Ordinary fetches are not affected (#20).
+- **A push to a protected branch through `xargs` was missed** when the branch
+  name came from a here-string, a heredoc or `echo`. Input from a file or
+  another program still cannot be read (#20).
+
 ## v1.5.0 — 2027-01-02
 
 ### Added
